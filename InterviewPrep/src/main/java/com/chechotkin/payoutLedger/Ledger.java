@@ -75,6 +75,14 @@ class Ledger {
 
             return refunded_cents;
         }
+        boolean isPayable(LocalDateTime cutOff){
+            return !isPaidOut
+                    && disputedState!=DisputedState.LOST
+                    && disputedState!=DisputedState.OPEN
+                    && timestamp.isBefore(cutOff);
+        }
+
+
 
         @Override
         public String toString() {
@@ -96,6 +104,7 @@ class Ledger {
         private String id;
         private long onLostFees;
         private Map<String, Charge> charges = new HashMap<>();
+
 
         public Merchant(String id) {
             this.id = id;
@@ -133,6 +142,18 @@ class Ledger {
                     .sum();
             return total - onLostFees;
         }
+        double disputeRateByVolume() {
+            long totalVolume = charges.values().stream().mapToLong(c -> c.amount_cents).sum();
+            if (totalVolume == 0) return 0;
+            long disputedVolume = charges.values().stream()
+                    .filter(c -> c.disputedState != DisputedState.NONE)
+                    .mapToLong(c -> c.amount_cents)
+                    .sum();
+            return (double) disputedVolume / totalVolume;
+        }
+        public boolean isPaused(){
+            return disputeRateByVolume() > threshold;
+        }
         public long calculateAvailable(){
             long available = charges.values().stream()
                     .filter(c -> c.disputedState != DisputedState.LOST && c.disputedState != DisputedState.OPEN && !c.isPaidOut )
@@ -152,9 +173,20 @@ class Ledger {
 
 
     }
+
+    record PayoutSchedule(
+            String merchant_id,
+            LocalDateTime payoutTime,
+            long amount
+    ){
+        public static PayoutSchedule issuePayout(String merchant_id, LocalDateTime payoutTime, long amount){
+            return new PayoutSchedule(merchant_id, payoutTime, amount);
+        }
+    }
     Map<String, Charge>   chargesByTxn = new HashMap<>();
     Map<String, Merchant> merchants = new HashMap<>();
-
+    private static final int HOLD_DAYS = 2;
+    private static double threshold = 0.01;
     public  Map<String, Merchant> ledger(List<Event> events){
         for(Event e : events ){
             Charge charge = null;
@@ -193,6 +225,22 @@ class Ledger {
             }
         }
         return merchants;
+    }
+    public List<PayoutSchedule> makePayOut(LocalDateTime payoutTime){
+        List<PayoutSchedule> schedules = new ArrayList<>();
+        LocalDateTime cutOff = payoutTime.minusDays(HOLD_DAYS);
+        for(Merchant merchant: merchants.values()){
+            List<Charge> due = merchant.charges.values().stream()
+                    .filter(c -> c.isPayable(cutOff)).toList();
+            long amount = due.stream().mapToLong(Charge::netAmount).sum();
+            if(amount > 0){
+                due.stream().forEach(c-> c.isPaidOut = true);
+            }
+            PayoutSchedule schedule = PayoutSchedule.issuePayout(merchant.id, LocalDateTime.now(), amount);
+            schedules.add(schedule);
+        }
+        return  schedules;
+
     }
 
 }
