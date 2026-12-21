@@ -3,6 +3,8 @@
   <component name="ProjectModuleManager">
     <modules>
       <module fileurl="file://$PROJECT_DIR$/DataStructuresAlgorithms.iml" filepath="$PROJECT_DIR$/DataStructuresAlgorithms.iml" />
+      <module fileurl="file://$PROJECT_DIR$/HakerRankTasks/HakerRankTasks.iml" filepath="$PROJECT_DIR$/HakerRankTasks/HakerRankTasks.iml" />
+      <module fileurl="file://$PROJECT_DIR$/neetCodeTasks/neetCodeTasks.iml" filepath="$PROJECT_DIR$/neetCodeTasks/neetCodeTasks.iml" />
     </modules>
   </component>
 </project>
